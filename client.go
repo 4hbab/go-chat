@@ -10,7 +10,7 @@ import (
 type Client struct {
 	hub *Hub
 	conn *websocket.Conn
-	send chan []byte
+	send chan ChatMessage
 }
 
 var upgrader = websocket.Upgrader{
@@ -28,14 +28,13 @@ func (c *Client) readPump() {
 	}()
 
 	for {
-		_, message, err := c.conn.ReadMessage()
+		var msg ChatMessage
+		err := c.conn.ReadJSON(&msg)
 		if err != nil {
-			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				log.Printf("error: %v", err)
-			}
+			log.Printf("error: %v", err)
 			break
 		}
-		c.hub.broadcast <- message
+		c.hub.broadcast <- msg
 	}
 }
 
@@ -46,13 +45,13 @@ func (c *Client) writePump() {
 
 	for {
 		select {
-		case message, ok := <-c.send:
+		case msg, ok := <-c.send:
 			if !ok {
 				c.conn.WriteMessage(websocket.CloseMessage, []byte{})
 				return
 			}
 
-			err := c.conn.WriteMessage(websocket.TextMessage, message)
+			err := c.conn.WriteJSON(msg)
 			if err != nil {
 				return
 			}
@@ -67,7 +66,7 @@ func serveWebSocket(hub *Hub, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	client := &Client{ hub: hub, conn: conn, send: make( chan []byte, 256 ) }
+	client := &Client{ hub: hub, conn: conn, send: make( chan ChatMessage, 256 ) }
 	client.hub.register <- client
 
 	go client.writePump()
