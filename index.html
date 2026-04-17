@@ -3,53 +3,89 @@
 <head>
     <meta charset="UTF-8">
     <title>Go WebSockets Chat</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; }
+        #chat-box { height: 400px; border: 1px solid #ccc; overflow-y: scroll; padding: 10px; margin-bottom: 10px; display: flex; flex-direction: column; }
+        .message { padding: 8px 12px; margin: 5px; border-radius: 15px; max-width: 70%; word-wrap: break-word; }
+        .my-message { background-color: #007bff; color: white; align-self: flex-end; }
+        .other-message { background-color: #e9ecef; color: black; align-self: flex-start; }
+        .sender-name { font-size: 0.8em; margin-bottom: 2px; color: #666; }
+    </style>
 </head>
 <body>
-    <h1>Go Chat Server (Echo Mode)</h1>
-    <div id="chat-box" style="height: 300px; border: 1px solid #ccc; overflow-y: scroll; padding: 10px; margin-bottom: 10px;"></div>
+    <h1>Go Chat Server</h1>
+    <div id="chat-box"></div>
     
-    <form id="chat-form">
-        <input type="text" id="message" autocomplete="off" autofocus required />
-        <button type="submit">Send</button>
+    <form id="chat-form" style="display: flex; gap: 10px;">
+        <input type="text" id="message" style="flex-grow: 1; padding: 10px;" autocomplete="off" autofocus required />
+        <button type="submit" style="padding: 10px 20px;">Send</button>
     </form>
 
     <script>
+        const myUsername = prompt("Enter your username:") || "Anonymous";
+
         const chatBox = document.getElementById("chat-box");
         const chatForm = document.getElementById("chat-form");
         const messageInput = document.getElementById("message");
 
-        // 1. Open the WebSocket connection
-        // Note: We use 'ws://' instead of 'http://'
-        const socket = new WebSocket("ws://localhost:8080/ws");
+        const socket = new WebSocket("ws://" + window.location.host + "/ws");
 
-        // 2. Listen for connection success
         socket.onopen = function() {
-            appendMessage("System: Connected to server.", "green");
+            appendSystemMessage("Connected to server as " + myUsername);
         };
 
-        // 3. Listen for incoming messages from the Go server
         socket.onmessage = function(event) {
-            appendMessage("Server echoed: " + event.data, "blue");
+            // The Go server sends us JSON now!
+            const data = JSON.parse(event.data);
+            
+            // Determine if the message belongs to us or someone else
+            const isMine = data.username === myUsername;
+            appendChatMessage(data.username, data.content, isMine);
         };
 
-        // 4. Handle form submission (sending data to Go)
         chatForm.onsubmit = function(event) {
             event.preventDefault();
             const msg = messageInput.value;
             if (!msg) return;
             
-            socket.send(msg); // Send to Go via WebSocket
-            appendMessage("You: " + msg, "black");
+            // Build the JSON payload (e.g., {"username": "Sakif", "content": "Hello"})
+            const payload = {
+                username: myUsername,
+                content: msg
+            };
+
+            // Send as a JSON string
+            socket.send(JSON.stringify(payload)); 
             messageInput.value = "";
         };
 
-        // Helper function to render text to the screen
-        function appendMessage(text, color) {
+        function appendChatMessage(sender, text, isMine) {
+            const wrapper = document.createElement("div");
+            wrapper.className = isMine ? "message my-message" : "message other-message";
+            
+            if (!isMine) {
+                const nameDiv = document.createElement("div");
+                nameDiv.className = "sender-name";
+                nameDiv.innerText = sender;
+                wrapper.appendChild(nameDiv);
+            }
+
+            const textDiv = document.createElement("div");
+            textDiv.innerText = text;
+            wrapper.appendChild(textDiv);
+
+            chatBox.appendChild(wrapper);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function appendSystemMessage(text) {
             const div = document.createElement("div");
-            div.style.color = color;
+            div.style.textAlign = "center";
+            div.style.color = "gray";
+            div.style.fontSize = "0.9em";
+            div.style.margin = "10px 0";
             div.innerText = text;
             chatBox.appendChild(div);
-            chatBox.scrollTop = chatBox.scrollHeight;
         }
     </script>
 </body>

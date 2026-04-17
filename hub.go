@@ -2,14 +2,19 @@ package main
 
 type Hub struct {
 	clients 	map[*Client]bool
-	broadcast 	chan []byte
+	broadcast 	chan ChatMessage
 	register 	chan *Client
 	unregister 	chan *Client
 }
 
+type ChatMessage struct {
+	Username string `json:"username"`
+	Content string `json:"content"`
+}
+
 func newHub() *Hub {
 	return &Hub {
-		broadcast: make(chan []byte),
+		broadcast: make(chan ChatMessage),
 		register: make(chan *Client),
 		unregister: make(chan *Client),
 		clients: make(map[*Client]bool),
